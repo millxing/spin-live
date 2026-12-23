@@ -15,3 +15,6 @@ log.txt
 
 # Work records of the review rounds (reports, pictures, source backups). Local only.
 /review/
+
+# Ideas for future versions. Local only.
+/IDEAS.md
