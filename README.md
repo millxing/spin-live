@@ -1,6 +1,6 @@
 # Spin for Live
 
-Spin turns a DJ TechTools MIDI Fighter Twister into 64 knobs for Ableton Live that always tell the truth. The LED ring under each knob shows the real value, the colors are yours to choose, and the panel in Live mirrors the hardware knob for knob. Click **Map**, click any control in Live, and the knob is connected. No MIDI learn, no pickup jumps, no knob that points one way while the sound does another.
+Spin turns a DJ TechTools MIDI Fighter Twister into 64 knobs for Ableton Live, each with an LED ring that shows the real value of the control it is mapped to. The colors are yours to choose, and the panel in Live mirrors the hardware knob for knob. Click **Map**, click any control in Live, and the knob is connected. No MIDI learn, no pickup jumps, no knob that points one way while the sound does another.
 
 It is the Max for Live sibling of the Spin module in the Entangled Particles plugin for VCV Rack, and it uses the same "native mode" of the Twister, where the computer draws every LED and the knobs send fine steps.
 
