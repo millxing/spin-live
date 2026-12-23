@@ -12,3 +12,6 @@ log.txt
 !/build/release/
 /build/release/*
 !/build/release/Spin.amxd
+
+# Work records of the review rounds (reports, pictures, source backups). Local only.
+/review/
