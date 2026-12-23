@@ -185,7 +185,7 @@ A push map always works as Remote. It follows the push whatever the push is set 
 
 | Setting | What it does |
 | --- | --- |
-| **Name** | Up to 12 characters, capitals and small letters, shown on the face. Type it and press Return, or just select another knob. A knob with no name shows the name of the control it is mapped to. |
+| **Name** | Up to 12 characters, capitals and small letters, shown on the face. Type it and press Return, or just select another knob. A knob with no name shows the name of the control it turns. A knob with a map for its push only shows the control of the push. |
 | **Ring** | How the LED ring shows the value: `Dot`, `Bar`, `Blended bar` or `Spread bar`. The blended styles fade between LEDs, so you can read a value more finely than 11 LEDs suggest. |
 | **Unipolar / Bipolar** | Bipolar gives the ring a center detent, shows the value as plus and minus, and makes Reset go to the center. A map sets this for you (see [Mod and Remote](#mod-and-remote)). |
 | The menu in the **Push** group | `Gate`: on while pushed. `Toggle`: each push switches on or off. `Reset`: the knob goes to its default. `Fine`: push and turn for small steps. |

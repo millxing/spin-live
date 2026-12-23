@@ -25,7 +25,7 @@ import re
 HERE = Path(__file__).resolve().parent
 RELEASE = "--release" in sys.argv
 NO_INSTALL = "--no-install" in sys.argv
-VERSION = "1.2"
+VERSION = "1.2.1"
 SOURCE = HERE / "src"
 BUILD = HERE / "build"
 INSTALL = Path.home() / "Music/Ableton/User Library/Spin"

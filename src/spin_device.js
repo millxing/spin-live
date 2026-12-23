@@ -2205,9 +2205,11 @@ const FACE = [29, 29, 31], RAIL = [39, 39, 42];
 // The line of the text in a row of a panel: the same as the text in the controls of Live. The size
 // of that text.
 const LABEL_LINE = 10.4, LABEL_SIZE = 9.5;
+// The name on the face: the name that the user gave, or the name of the control that the knob turns. A
+// knob with a map for its push only shows the name of that control.
 function knobName(bank, knob) {
 	const name = model.knobs[bank][knob].name;
-	return name.length ? name : mapName[knobSlot(bank, knob)];
+	return name.length ? name : mapName[knobSlot(bank, knob)] || mapName[slotOf(SLOT_PUSH, bank, knob)];
 }
 // A knob that the user did nothing with: no name, no map, the color and the value of a new knob. The
 // face draws it quietly, so a new device and an empty bank look calm and the knobs in use stand out.
