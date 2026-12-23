@@ -6,8 +6,8 @@
 // device that has all four banks.
 //
 // Differences from Rack:
-// - A knob has no voltage range. It is unipolar or bipolar. Bipolar gives the centre detent on the ring,
-//   and a reset goes to the centre.
+// - A knob has no voltage range. It is unipolar or bipolar. Bipolar gives the center detent on the ring,
+//   and a reset goes to the center.
 // - All four banks are always present, so the side buttons go through all four.
 // - The gate of a knob is one value. A push with the toggle action changes it. With the other actions it
 //   follows the push.
@@ -29,27 +29,42 @@ const KNOBS = core.KNOBS;
 const BANKS = core.BANKS;
 
 // Format of the lists that hold the settings (saved with the Live Set).
-// Version 1 had no ranges of the mappings. Version 3 (one test build) had one more number for each
-// knob, which is not used now. The model reads the three versions and writes version 2.
-const BANK_LIST_VERSION = 2;
-const KNOB_LIST_SIZE_1 = 9 + core.NAME_LENGTH;  // 2 colours, style, bipolar, action, name
-const KNOB_LIST_SIZE = KNOB_LIST_SIZE_1 + 4;    // and the ranges of the two mappings
-const KNOB_LIST_SIZE_3 = KNOB_LIST_SIZE + 1;
+// Version 1 had no ranges of the mappings. Version 2 added them. Version 3 (one test build) had one more
+// number for each knob, which is not used now. Version 4 has a longer name (12 characters, not 8), the
+// default of the knob and a range for Mod that is not the range for Remote.
+// The model reads the four versions and writes version 4. All numbers in a list are integers from 0.
+const BANK_LIST_VERSION = 4;
+const NAME_LENGTH = 12;                          // characters of a name (versions 1 to 3: core.NAME_LENGTH)
+const KNOB_LIST_SIZE_1 = 9 + core.NAME_LENGTH;  // 2 colors, style, bipolar, action, name
+const KNOB_LIST_SIZE_2 = KNOB_LIST_SIZE_1 + 4;  // and the ranges of the two mappings
+const KNOB_LIST_SIZE_3 = KNOB_LIST_SIZE_2 + 1;
+const KNOB_LIST_SIZE = 9 + NAME_LENGTH + 4 + 3; // and the default, and the range for Mod
 const BANK_LIST_SIZE_1 = 1 + KNOBS * KNOB_LIST_SIZE_1;
-const BANK_LIST_SIZE = 1 + KNOBS * KNOB_LIST_SIZE;
+const BANK_LIST_SIZE_2 = 1 + KNOBS * KNOB_LIST_SIZE_2;
 const BANK_LIST_SIZE_3 = 1 + KNOBS * KNOB_LIST_SIZE_3;
+const BANK_LIST_SIZE = 1 + KNOBS * KNOB_LIST_SIZE;
+// The default of a knob in a list: 0 = the usual default, 1 to 1001 = a place of the knob (0 to 1000).
+const HOME_STEPS = 1000;
+// The range for Mod in a list: the percent (-100 to 100) plus this number.
+const MOD_OFFSET = 100;
 
 // The two things of a knob that can control a parameter in Live.
 const MAP_KNOB = 0;
 const MAP_PUSH = 1;
-const DEVICE_LIST_VERSION = 1;
-const DEVICE_LIST_SIZE = 4;
+// Side buttons of the Twister that work while they are held down (the middle ones select the bank).
+const SIDE_FINE = 0;   // left side, top: all knobs turn in fine steps
+const SIDE_RESET = 3;  // right side, top: a push sets a knob to its default
+// Version 1 of the device list had no "Follow".
+const DEVICE_LIST_VERSION = 2;
+const DEVICE_LIST_SIZE_1 = 4;
+const DEVICE_LIST_SIZE = 5;
 
 const COPY_ALL = 0;
 const COPY_ROW = 1;
 const COPY_COLUMN = 2;
 
 // The Twister gets not more than this number of messages in one step (10 ms), so it is not flooded.
+// tick() gives a new budget. All calls of sync() until the next tick() share it.
 const BUDGET = 12;
 
 function grid(value) {
@@ -59,36 +74,49 @@ function grid(value) {
 	return out;
 }
 
-function copyColour(c) {
+function copyColor(c) {
 	return core.rgb(c.r & 0x7f, c.g & 0x7f, c.b & 0x7f);
 }
 
 // Settings of one knob.
 function defaultKnob(bank) {
 	return {
-		colour: copyColour(core.BANK_COLOURS[bank]),
-		pushColour: copyColour(core.COLOUR_WHITE),  // while the gate is on
+		color: copyColor(core.BANK_COLORS[bank]),
+		pushColor: copyColor(core.COLOR_WHITE),  // while the gate is on
 		style: core.BAR,
 		bipolar: false,
 		action: core.PUSH_GATE,
 		name: "",
-		// Ranges of the mappings (percent of the travel of the parameter in Live).
+		// Range of a Remote map (percent of the travel of the parameter in Live).
 		min: 0,        // the knob fully left
 		max: 100,      // the knob fully right
+		// Range of a Mod map (percent of the travel of the parameter that the knob adds, -100 to 100).
+		// A bipolar knob uses only modMax: it adds from -modMax (fully left) to +modMax (fully right).
+		modMin: 0,     // a unipolar knob fully left
+		// A new knob adds up to 50 %: a new Mod map that adds the full travel of a control is too strong.
+		modMax: 50,    // a unipolar knob fully right. A bipolar knob: the depth.
+		// Range of the map of the push.
 		pushMin: 0,    // the gate off
 		pushMax: 100,  // the gate on
+		// The default of the knob (0 to 1): a reset goes there. Below 0: the usual default (the left
+		// end, or the center of a bipolar knob).
+		home: -1,
 	};
 }
 
 function percent(value) {
 	return core.clampInt(Math.round(Number(value)) || 0, 0, 100);
 }
+function signedPercent(value) {
+	return core.clampInt(Math.round(Number(value)) || 0, -100, 100);
+}
 
 function cleanName(text) {
 	let name = text === null || text === undefined ? "" : String(text);
-	// Only the characters that a list of numbers can hold: printable ASCII.
-	name = name.replace(/[^\x20-\x7e]/g, "").toUpperCase().trim();
-	return name.slice(0, core.NAME_LENGTH).trim();
+	// Only the characters that a list of numbers can hold: printable ASCII. And not the characters
+	// that have a special function in a Max message (the name goes to a text box as a message).
+	name = name.replace(/[^\x20-\x7e]/g, "").replace(/[,;$"\\]/g, "").replace(/ +/g, " ").trim();
+	return name.slice(0, NAME_LENGTH).trim();
 }
 
 // The value of a list parameter that was never saved: one 0.
@@ -102,6 +130,7 @@ class Model {
 		this.resolution = 1;         // index in core.RESOLUTION_STEPS
 		this.speedSensitive = true;  // a fast turn gives larger steps
 		this.enabled = true;         // "Use the Twister"
+		this.follow = true;          // the panel selects the knob that the user touches on the Twister
 		this.connected = false;      // the Twister answered
 		this.firmwareDate = 0;
 		this.channel = core.DEFAULT_CHANNEL;
@@ -109,6 +138,8 @@ class Model {
 		this.position = grid(0);     // 0 to 1
 		this.gate = grid(false);
 		this.pushed = grid(false);   // the knob of the Twister is down
+		this.fineHeld = false;       // the top left side button is down: all knobs turn in fine steps
+		this.resetHeld = false;      // the top right side button is down: a push sets a knob to its default
 		this.knobs = [];
 		for (let b = 0; b < BANKS; ++b) {
 			this.knobs.push([]);
@@ -117,6 +148,7 @@ class Model {
 		}
 
 		this.cache = new core.Cache();
+		this.budgetLeft = BUDGET;
 		this.resend = true;
 		this.resendDelay = 0;
 		this.keepAliveTimer = 1;
@@ -128,12 +160,28 @@ class Model {
 		this.onGate = function (bank, knob, source) {};
 		this.onBank = function (source) {};
 		this.onFirmware = function () {};
+		// The user turned or pushed a knob of the Twister.
+		this.onTouch = function (bank, knob) {};
+		// The default of the control that a knob sets with a Remote map (0 to 1 of its travel), or null.
+		// The device gives this function.
+		this.remoteDefault = function (bank, knob) { return null; };
+		this.syncPending = false;    // sync() did not send all (the limit of the messages)
 	}
 
 	// ---- knobs ----
 
 	defaultPosition(bank, knob) {
-		return this.knobs[bank][knob].bipolar ? 0.5 : 0;
+		const k = this.knobs[bank][knob];
+		if (k.home >= 0)
+			return k.home;
+		// A knob that sets a control of Live (a Remote map) goes to the default of that control.
+		const value = this.remoteDefault(bank, knob);
+		if (value !== null && value !== undefined) {
+			const position = this.positionForMap(bank, knob, value);
+			if (position !== null)
+				return position;
+		}
+		return k.bipolar ? 0.5 : 0;
 	}
 
 	setPosition(bank, knob, value, source) {
@@ -159,7 +207,7 @@ class Model {
 		if (!steps)
 			return;
 		let size = 1 / core.RESOLUTION_STEPS[core.clampInt(this.resolution, 0, core.RESOLUTION_COUNT - 1)];
-		if (this.knobs[bank][knob].action === core.PUSH_FINE && this.pushed[bank][knob])
+		if (this.fineHeld || (this.knobs[bank][knob].action === core.PUSH_FINE && this.pushed[bank][knob]))
 			size *= core.FINE_FACTOR;
 		this.setPosition(bank, knob, this.position[bank][knob] + steps * size, "twister");
 	}
@@ -167,6 +215,11 @@ class Model {
 	// The knob of the Twister goes down or up.
 	push(bank, knob, down) {
 		down = !!down;
+		// With the top right side button down, a push sets the knob to its default and does no more.
+		if (down && this.resetHeld) {
+			this.setPosition(bank, knob, this.defaultPosition(bank, knob), "twister");
+			return;
+		}
 		const was = this.pushed[bank][knob];
 		this.pushed[bank][knob] = down;
 		const action = this.knobs[bank][knob].action;
@@ -195,20 +248,48 @@ class Model {
 		const k = this.knobs[bank][knob];
 		if (type === MAP_PUSH)
 			return (this.gate[bank][knob] ? k.pushMax : k.pushMin) / 100;
-		return (k.min + (k.max - k.min) * this.position[bank][knob]) / 100;
+		return core.clampFloat((k.min + (k.max - k.min) * this.position[bank][knob]) / 100, 0, 1);
 	}
 
 	// The value for a parameter that the knob modulates (Mod): the part of the travel of the parameter
 	// that the knob adds to the value in Live, -1 to 1. A bipolar knob (the usual setting for Mod) adds
-	// nothing at its centre, and the distance between "min" and "max" sets how much it adds at its two
-	// ends (0 and 100: the full travel down and up). A unipolar knob adds from "min" (fully left) to
-	// "max" (fully right).
+	// nothing at its center, and "modMax" is its depth: it adds -modMax fully left and +modMax fully
+	// right (a depth below 0 turns the direction). A unipolar knob adds from "modMin" (fully left) to
+	// "modMax" (fully right); the two can be below 0, so a knob can also take away.
 	modValue(bank, knob) {
 		const k = this.knobs[bank][knob];
 		const p = this.position[bank][knob];
 		if (k.bipolar)
-			return (k.max - k.min) * (2 * p - 1) / 100;
-		return (k.min + (k.max - k.min) * p) / 100;
+			return k.modMax * (2 * p - 1) / 100;
+		return (k.modMin + (k.modMax - k.modMin) * p) / 100;
+	}
+
+	// The place of the knob (0 to 1) where modValue() gives `value`, or the nearest place. null: the
+	// range is empty, so each place gives the same value. The device uses this when the polarity of a
+	// knob changes, so that the control in Live does not jump.
+	positionForMod(bank, knob, value) {
+		const k = this.knobs[bank][knob];
+		if (k.bipolar ? k.modMax === 0 : k.modMax === k.modMin)
+			return null;
+		const p = k.bipolar ? (value * 100 / k.modMax + 1) / 2 : (value * 100 - k.modMin) / (k.modMax - k.modMin);
+		return core.clampFloat(p, 0, 1);
+	}
+
+	// The place of the knob (0 to 1) where mapValue(MAP_KNOB) gives `value` (0 to 1), or the nearest
+	// place. null: the range is empty.
+	positionForMap(bank, knob, value) {
+		const k = this.knobs[bank][knob];
+		if (k.max === k.min)
+			return null;
+		return core.clampFloat((value * 100 - k.min) / (k.max - k.min), 0, 1);
+	}
+
+	anyPushed() {
+		for (let b = 0; b < BANKS; ++b)
+			for (let k = 0; k < KNOBS; ++k)
+				if (this.pushed[b][k])
+					return true;
+		return false;
 	}
 
 	// ---- banks ----
@@ -256,9 +337,13 @@ class Model {
 		this.channel = e.channel;
 		const bank = this.activeBank;
 		if (e.type === core.EVENT_TURN) {
+			if (e.value)
+				this.onTouch(bank, e.index);
 			this.turn(bank, e.index, e.value);
 		}
 		else if (e.type === core.EVENT_PUSH) {
+			if (e.value)
+				this.onTouch(bank, e.index);
 			this.push(bank, e.index, e.value !== 0);
 		}
 		else if (e.type === core.EVENT_SIDE && e.value) {
@@ -271,6 +356,11 @@ class Model {
 				// forgets its LED settings. Send all again a short time after one of them is pushed.
 				this.resendDelay = 1.5;
 		}
+		// The two top side buttons work while they are held down.
+		if (e.type === core.EVENT_SIDE && e.index === SIDE_FINE)
+			this.fineHeld = e.value !== 0;
+		else if (e.type === core.EVENT_SIDE && e.index === SIDE_RESET)
+			this.resetHeld = e.value !== 0;
 	}
 
 	firmwareIsOld() {
@@ -286,8 +376,8 @@ class Model {
 		return {
 			style: k.style,
 			detent: k.bipolar ? 1 : 0,
-			detentColour: 127,
-			colour: this.gate[bank][knob] ? k.pushColour : k.colour,
+			detentColor: 127,
+			color: this.gate[bank][knob] ? k.pushColor : k.color,
 			speed: this.speedSensitive ? 1 : 0,
 			maxStep: 0,
 			position: core.ringPosition(this.position[bank][knob]),
@@ -306,14 +396,21 @@ class Model {
 			this.resend = false;
 			this.cache.forgetAll();
 		}
-		const budget = {left: BUDGET};
+		// One budget for all calls between two steps: many calls in one moment (automation of many
+		// knobs, a group of messages from the Twister) do not send more than one call.
+		const budget = {left: this.budgetLeft};
+		this.syncPending = false;
 		for (let k = 0; k < KNOBS; ++k)
-			if (!this.cache.sync(k, this.show(k), this.channel, send, budget))
+			if (!this.cache.sync(k, this.show(k), this.channel, send, budget)) {
+				this.syncPending = true;
 				break;
+			}
+		this.budgetLeft = budget.left;
 	}
 
 	// Call this each 10 ms with the time since the last call (seconds).
 	tick(seconds, send) {
+		this.budgetLeft = BUDGET;
 		if (this.resendDelay > 0) {
 			this.resendDelay -= seconds;
 			if (this.resendDelay <= 0)
@@ -373,6 +470,8 @@ class Model {
 	}
 
 	releaseAll() {
+		this.fineHeld = false;
+		this.resetHeld = false;
 		for (let b = 0; b < BANKS; ++b)
 			for (let k = 0; k < KNOBS; ++k)
 				if (this.pushed[b][k]) {
@@ -384,17 +483,17 @@ class Model {
 
 	// ---- settings ----
 
-	// Changes settings of one knob. `changes` has one or more of: colour, pushColour, style, bipolar,
-	// action, name, min, max, pushMin, pushMax. Returns true if something changed.
+	// Changes settings of one knob. `changes` has one or more of: color, pushColor, style, bipolar,
+	// action, name, min, max, modMin, modMax, pushMin, pushMax, home. Returns true if something changed.
 	setKnob(bank, knob, changes) {
 		const k = this.knobs[bank][knob];
 		let changed = false;
-		if (changes.colour !== undefined && !core.sameColour(k.colour, copyColour(changes.colour))) {
-			k.colour = copyColour(changes.colour);
+		if (changes.color !== undefined && !core.sameColor(k.color, copyColor(changes.color))) {
+			k.color = copyColor(changes.color);
 			changed = true;
 		}
-		if (changes.pushColour !== undefined && !core.sameColour(k.pushColour, copyColour(changes.pushColour))) {
-			k.pushColour = copyColour(changes.pushColour);
+		if (changes.pushColor !== undefined && !core.sameColor(k.pushColor, copyColor(changes.pushColor))) {
+			k.pushColor = copyColor(changes.pushColor);
 			changed = true;
 		}
 		if (changes.style !== undefined) {
@@ -431,26 +530,45 @@ class Model {
 				changed = true;
 			}
 		}
+		for (const key of ["modMin", "modMax"]) {
+			if (changes[key] !== undefined && signedPercent(changes[key]) !== k[key]) {
+				k[key] = signedPercent(changes[key]);
+				changed = true;
+			}
+		}
+		if (changes.home !== undefined) {
+			const number = Number(changes.home);
+			const home = number >= 0 ? Math.round(core.clampFloat(number, 0, 1) * HOME_STEPS) / HOME_STEPS : -1;
+			if (home !== k.home) {
+				k.home = home;
+				changed = true;
+			}
+		}
 		return changed;
 	}
 
-	// Copies the settings of a knob to other knobs of its bank. The names and the ranges of the
-	// mappings do not change.
-	copyKnob(bank, knob, group) {
+	// Copies the settings of a knob to other knobs of its bank. The names, the ranges of the mappings
+	// and the defaults do not change. colorsOnly: only the two colors are copied.
+	copyKnob(bank, knob, group, colorsOnly) {
 		let changed = false;
 		const from = this.knobs[bank][knob];
 		for (let i = 0; i < KNOBS; ++i) {
 			if (i === knob || (group === COPY_ROW && Math.floor(i / 4) !== Math.floor(knob / 4))
 					|| (group === COPY_COLUMN && i % 4 !== knob % 4))
 				continue;
-			if (this.setKnob(bank, i, {colour: from.colour, pushColour: from.pushColour, style: from.style,
-					bipolar: from.bipolar, action: from.action}))
+			const changes = {color: from.color, pushColor: from.pushColor};
+			if (!colorsOnly) {
+				changes.style = from.style;
+				changes.bipolar = from.bipolar;
+				changes.action = from.action;
+			}
+			if (this.setKnob(bank, i, changes))
 				changed = true;
 		}
 		return changed;
 	}
 
-	// The settings of the knobs of a bank go back to the defaults, with the colour of the bank.
+	// The settings of the knobs of a bank go back to the defaults, with the color of the bank.
 	// The positions of the knobs do not change.
 	resetBank(bank) {
 		let changed = false;
@@ -469,11 +587,13 @@ class Model {
 		const list = [BANK_LIST_VERSION];
 		for (let k = 0; k < KNOBS; ++k) {
 			const s = this.knobs[bank][k];
-			list.push(s.colour.r, s.colour.g, s.colour.b, s.pushColour.r, s.pushColour.g, s.pushColour.b,
+			list.push(s.color.r, s.color.g, s.color.b, s.pushColor.r, s.pushColor.g, s.pushColor.b,
 				s.style, s.bipolar ? 1 : 0, s.action);
-			for (let i = 0; i < core.NAME_LENGTH; ++i)
+			for (let i = 0; i < NAME_LENGTH; ++i)
 				list.push(i < s.name.length ? s.name.charCodeAt(i) : 0);
 			list.push(s.min, s.max, s.pushMin, s.pushMax);
+			list.push(s.home >= 0 ? 1 + Math.round(s.home * HOME_STEPS) : 0);
+			list.push(s.modMin + MOD_OFFSET, s.modMax + MOD_OFFSET);
 		}
 		return list;
 	}
@@ -487,31 +607,46 @@ class Model {
 		if (!Array.isArray(list))
 			return false;
 		const version = Number(list[0]);
-		const size = version === 1 ? KNOB_LIST_SIZE_1 : version === 3 ? KNOB_LIST_SIZE_3 : KNOB_LIST_SIZE;
-		if (!(version === 1 && list.length === BANK_LIST_SIZE_1) && !(version === 2 && list.length === BANK_LIST_SIZE)
-				&& !(version === 3 && list.length === BANK_LIST_SIZE_3))
+		const sizes = {1: KNOB_LIST_SIZE_1, 2: KNOB_LIST_SIZE_2, 3: KNOB_LIST_SIZE_3, 4: KNOB_LIST_SIZE};
+		const size = sizes[version];
+		if (size === undefined || list.length !== 1 + KNOBS * size)
 			return false;
 		let changed = false;
 		for (let k = 0; k < KNOBS; ++k) {
 			const a = list.slice(1 + k * size, 1 + (k + 1) * size).map(Number);
 			if (version === 1)
 				a.push(0, 100, 0, 100);
+			const letters = version === 4 ? NAME_LENGTH : core.NAME_LENGTH;
 			let name = "";
-			for (let i = 0; i < core.NAME_LENGTH; ++i)
+			for (let i = 0; i < letters; ++i)
 				if (a[9 + i] >= 32 && a[9 + i] <= 126)
 					name += String.fromCharCode(a[9 + i]);
-			if (this.setKnob(bank, k, {
-				colour: core.rgb(a[0], a[1], a[2]),
-				pushColour: core.rgb(a[3], a[4], a[5]),
+			const r = 9 + letters;  // the place of the ranges
+			const changes = {
+				color: core.rgb(a[0], a[1], a[2]),
+				pushColor: core.rgb(a[3], a[4], a[5]),
 				style: a[6],
 				bipolar: a[7] !== 0,
 				action: a[8],
 				name: name,
-				min: a[17],
-				max: a[18],
-				pushMin: a[19],
-				pushMax: a[20],
-			}))
+				min: a[r],
+				max: a[r + 1],
+				pushMin: a[r + 2],
+				pushMax: a[r + 3],
+			};
+			if (version === 4) {
+				changes.home = a[r + 4] >= 1 ? (a[r + 4] - 1) / HOME_STEPS : -1;
+				changes.modMin = a[r + 5] - MOD_OFFSET;
+				changes.modMax = a[r + 6] - MOD_OFFSET;
+			}
+			else {
+				// Older lists had one range for Remote and Mod. A bipolar knob added the distance
+				// between the two numbers.
+				changes.home = -1;
+				changes.modMin = changes.bipolar ? 0 : percent(a[r]);
+				changes.modMax = changes.bipolar ? percent(a[r + 1]) - percent(a[r]) : percent(a[r + 1]);
+			}
+			if (this.setKnob(bank, k, changes))
 				changed = true;
 		}
 		return changed;
@@ -519,17 +654,26 @@ class Model {
 
 	// The settings of the device as a list of numbers.
 	deviceToList() {
-		return [DEVICE_LIST_VERSION, this.resolution, this.speedSensitive ? 1 : 0, this.enabled ? 1 : 0];
+		// The fourth number was "Use Twister" (version 1). It is not saved now: see deviceFromList().
+		return [DEVICE_LIST_VERSION, this.resolution, this.speedSensitive ? 1 : 0, 1, this.follow ? 1 : 0];
 	}
 
-	// Reads a list from deviceToList(). A single 0 gives the defaults. `send` is necessary because "Use the Twister" can change.
-	// Returns true if a setting changed.
-	deviceFromList(list, send) {
+	// Reads a list from deviceToList(). A single 0 gives the defaults. Returns true if a setting changed.
+	deviceFromList(list) {
 		if (isEmptyList(list))
-			list = [DEVICE_LIST_VERSION, 1, 1, 1];  // the defaults
-		if (!Array.isArray(list) || list.length !== DEVICE_LIST_SIZE || Number(list[0]) !== DEVICE_LIST_VERSION)
+			list = [DEVICE_LIST_VERSION, 1, 1, 1, 1];  // the defaults
+		if (!Array.isArray(list))
+			return false;
+		if (Number(list[0]) === 1 && list.length === DEVICE_LIST_SIZE_1)
+			list = list.concat([1]);  // version 1 had no "Follow": it is on
+		else if (Number(list[0]) !== DEVICE_LIST_VERSION || list.length !== DEVICE_LIST_SIZE)
 			return false;
 		let changed = false;
+		const follow = Number(list[4]) !== 0;
+		if (follow !== this.follow) {
+			this.follow = follow;
+			changed = true;
+		}
 		const resolution = core.clampInt(Math.round(Number(list[1])) || 0, 0, core.RESOLUTION_COUNT - 1);
 		if (resolution !== this.resolution) {
 			this.resolution = resolution;
@@ -540,11 +684,8 @@ class Model {
 			this.speedSensitive = speed;
 			changed = true;
 		}
-		const enabled = Number(list[3]) !== 0;
-		if (enabled !== this.enabled) {
-			this.setEnabled(enabled, send);
-			changed = true;
-		}
+		// "Use Twister" is not read. The manual tells the user to switch it off before the Live Set
+		// closes. If it were saved, a Live Set saved at that moment would open with the Twister off.
 		return changed;
 	}
 }
@@ -552,5 +693,6 @@ class Model {
 module.exports = {
 	Model, defaultKnob, cleanName,
 	COPY_ALL, COPY_ROW, COPY_COLUMN, BUDGET, MAP_KNOB, MAP_PUSH,
-	BANK_LIST_VERSION, BANK_LIST_SIZE, BANK_LIST_SIZE_1, BANK_LIST_SIZE_3, KNOB_LIST_SIZE, DEVICE_LIST_VERSION, DEVICE_LIST_SIZE,
+	BANK_LIST_VERSION, BANK_LIST_SIZE, BANK_LIST_SIZE_1, BANK_LIST_SIZE_2, BANK_LIST_SIZE_3, KNOB_LIST_SIZE,
+	DEVICE_LIST_VERSION, DEVICE_LIST_SIZE, DEVICE_LIST_SIZE_1, HOME_STEPS, NAME_LENGTH, SIDE_FINE, SIDE_RESET,
 };

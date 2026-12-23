@@ -64,9 +64,9 @@ function testMessages() {
 	// Knob 1: dot, no detent.
 	check(sameBytes(spin.ringConfigMessage(0, spin.DOT, false, 0), [0xf0, 0x00, 0x01, 0x79, 0x06, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf7]));
 	const red = spin.rgb(127, 0, 0);
-	check(sameBytes(spin.colourMessage(0, red), [0xf0, 0x00, 0x01, 0x79, 0x06, 0x01, 0x01, 0x00, 0x7f, 0x00, 0x00, 0xf7]));
+	check(sameBytes(spin.colorMessage(0, red), [0xf0, 0x00, 0x01, 0x79, 0x06, 0x01, 0x01, 0x00, 0x7f, 0x00, 0x00, 0xf7]));
 	const green = spin.rgb(0, 127, 0);
-	check(sameBytes(spin.colourMessage(3, green), [0xf0, 0x00, 0x01, 0x79, 0x06, 0x01, 0x01, 0x03, 0x00, 0x7f, 0x00, 0xf7]));
+	check(sameBytes(spin.colorMessage(3, green), [0xf0, 0x00, 0x01, 0x79, 0x06, 0x01, 0x01, 0x03, 0x00, 0x7f, 0x00, 0xf7]));
 	// From the firmware document: "Make top left knob velocity sensitive, capped at 3 steps".
 	check(sameBytes(spin.inputModeMessage(0, true, 3), [0xf0, 0x00, 0x01, 0x79, 0x06, 0x01, 0x02, 0x00, 0x01, 0x00, 0x03, 0xf7]));
 	check(sameBytes(spin.inputModeMessage(0, false, 0), [0xf0, 0x00, 0x01, 0x79, 0x06, 0x01, 0x02, 0x00, 0x00, 0x00, 0x00, 0xf7]));
@@ -159,7 +159,7 @@ function testRings() {
 		check(l.count >= previous);
 		previous = l.count;
 	}
-	// Dot with detent: one LED, left of the top below the centre, right of the top above it.
+	// Dot with detent: one LED, left of the top below the center, right of the top above it.
 	l = lit(spin.ringPattern(20, spin.DOT, true, 0));
 	check(l.count === 1 && l.first < 5);
 	l = lit(spin.ringPattern(110, spin.DOT, true, 0));
@@ -241,10 +241,10 @@ function testCache() {
 	const send = (m) => { sent.push(m); };
 	const cache = new spin.Cache();
 	const want = {
-		style: spin.BAR, detent: 0, detentColour: 127, colour: spin.BANK_COLOURS[0], speed: 1, maxStep: 0, position: 100,
+		style: spin.BAR, detent: 0, detentColor: 127, color: spin.BANK_COLORS[0], speed: 1, maxStep: 0, position: 100,
 	};
 
-	// The first time: ring configuration, colour, input mode, position.
+	// The first time: ring configuration, color, input mode, position.
 	const budget = {left: 10};
 	check(cache.sync(2, want, 3, send, budget));
 	check(sent.length === 4 && budget.left === 6);
@@ -258,9 +258,9 @@ function testCache() {
 	want.position = 101;
 	check(cache.sync(2, want, 3, send, budget));
 	check(sent.length === 1 && sameBytes(sent[0], [0xb3, 0x42, 101]));
-	// Only the colour changes.
+	// Only the color changes.
 	sent = [];
-	want.colour = spin.COLOUR_WHITE;
+	want.color = spin.COLOR_WHITE;
 	check(cache.sync(2, want, 3, send, budget));
 	check(sent.length === 1 && sent[0][6] === 0x01);
 	// A budget that is too small: the remaining messages go in the next call.
@@ -292,7 +292,7 @@ function testJavaScript() {
 	let sent = [];
 	const send = (m) => { sent.push(m); };
 	const cache = new spin.Cache();
-	const want = {style: spin.DOT, detent: true, detentColour: 127, colour: spin.rgb(1, 2, 3), speed: true, maxStep: 0, position: 5};
+	const want = {style: spin.DOT, detent: true, detentColor: 127, color: spin.rgb(1, 2, 3), speed: true, maxStep: 0, position: 5};
 	const budget = {left: 100};
 	check(cache.sync(0, want, 3, send, budget) && sent.length === 4);
 	sent = [];
@@ -302,22 +302,22 @@ function testJavaScript() {
 	check(cache.sync(0, want, 3, send, budget) && sent.length === 0);
 	want.detent = false;
 	check(cache.sync(0, want, 3, send, budget) && sent.length === 1 && sent[0][9] === 0);
-	// The record has a copy of the colour. A change in the same colour object is seen.
+	// The record has a copy of the color. A change in the same color object is seen.
 	sent = [];
-	want.colour.g = 99;
+	want.color.g = 99;
 	check(cache.sync(0, want, 3, send, budget));
 	check(sent.length === 1 && sameBytes(sent[0], [0xf0, 0x00, 0x01, 0x79, 0x06, 0x01, 0x01, 0x00, 1, 99, 3, 0xf7]));
-	// The default colours cannot be changed by accident.
+	// The default colors cannot be changed by accident.
 	const settings = new spin.KnobSettings();
-	settings.colour.r = 55;
-	check(spin.BANK_COLOURS[0].r === 0);
-	check(new spin.KnobSettings().colour.r === 0);
+	settings.color.r = 55;
+	check(spin.BANK_COLORS[0].r === 0);
+	check(new spin.KnobSettings().color.r === 0);
 	// Each ring is a new object.
 	const a = spin.ringPattern(127, spin.BAR, false, 0);
 	a.led[0] = 0.25;
 	check(spin.ringPattern(127, spin.BAR, false, 0).led[0] === 1);
 	// A message is an array of whole numbers from 0 to 255.
-	const messages = [spin.nativeModeMessage(true), spin.ringConfigMessage(15, 3, true, 127), spin.colourMessage(15, spin.rgb(127, 127, 127)),
+	const messages = [spin.nativeModeMessage(true), spin.ringConfigMessage(15, 3, true, 127), spin.colorMessage(15, spin.rgb(127, 127, 127)),
 		spin.inputModeMessage(15, true, 17), spin.ringPositionMessage(15, 15, 127), spin.identityRequestMessage()];
 	for (const m of messages)
 		for (const byte of m)
@@ -376,13 +376,13 @@ function testGolden() {
 		check(face.name === row[0] && face.r === row[1] && face.g === row[2] && face.b === row[3], "face " + i);
 		check((spin.faceIsLight(i) ? 1 : 0) === row[4], "light face " + i);
 	});
-	const colours = [spin.COLOUR_OFF, spin.COLOUR_WHITE].concat(spin.BANK_COLOURS);
-	check(colours.length === golden.colours.length, "number of colours");
-	golden.colours.forEach((row, i) => {
-		check(sameList([colours[i].r, colours[i].g, colours[i].b], row), "colour " + i);
+	const colors = [spin.COLOR_OFF, spin.COLOR_WHITE].concat(spin.BANK_COLORS);
+	check(colors.length === golden.colors.length, "number of colors");
+	golden.colors.forEach((row, i) => {
+		check(sameList([colors[i].r, colors[i].g, colors[i].b], row), "color " + i);
 	});
 	const k = new spin.KnobSettings();
-	check(sameList([k.colour.r, k.colour.g, k.colour.b, k.pushColour.r, k.pushColour.g, k.pushColour.b, k.style, k.range, k.action],
+	check(sameList([k.color.r, k.color.g, k.color.b, k.pushColor.r, k.pushColor.g, k.pushColor.b, k.style, k.range, k.action],
 		golden.knobDefaults), "default settings of a knob");
 
 	// Rings: each position, style and detent setting.
@@ -392,7 +392,7 @@ function testGolden() {
 		let same = closeTo(ring.detentRed, row[15], 1e-6) && closeTo(ring.detentBlue, row[16], 1e-6);
 		for (let i = 0; i < spin.RING_LEDS; ++i)
 			same = same && closeTo(ring.led[i], row[4 + i], 1e-6);
-		check(same, "ring: position " + row[0] + ", style " + row[1] + ", detent " + row[2] + ", detent colour " + row[3]);
+		check(same, "ring: position " + row[0] + ", style " + row[1] + ", detent " + row[2] + ", detent color " + row[3]);
 		rows++;
 	}
 	check(rows === 1848, "number of rings");
@@ -408,7 +408,7 @@ function testGolden() {
 	golden.ringPositions.forEach((want, i) => {
 		check(spin.ringPosition((i - 8) / 1024) === want, "ringPosition " + (i - 8) + " / 1024");
 	});
-	// Colours from hue, saturation and value.
+	// Colors from hue, saturation and value.
 	for (const row of golden.hsv) {
 		const c = spin.fromHsv(row[0] / 32, row[1] / 4, row[2] / 4);
 		check(c.r === row[3] && c.g === row[4] && c.b === row[5], "fromHsv " + row[0] + " " + row[1] + " " + row[2]);
@@ -422,9 +422,9 @@ function testGolden() {
 	for (let knob = -1; knob <= 16; ++knob)
 		for (let style = -1; style <= 4; ++style)
 			for (let detent = 0; detent < 2; ++detent)
-				for (const colour of [-1, 0, 64, 127, 128])
-					check(sameBytes(spin.ringConfigMessage(knob, style, detent !== 0, colour), golden.ringConfig[n++]),
-						"ring configuration " + knob + " " + style + " " + detent + " " + colour);
+				for (const color of [-1, 0, 64, 127, 128])
+					check(sameBytes(spin.ringConfigMessage(knob, style, detent !== 0, color), golden.ringConfig[n++]),
+						"ring configuration " + knob + " " + style + " " + detent + " " + color);
 	check(n === golden.ringConfig.length, "number of ring configurations");
 	n = 0;
 	const parts = [0, 1, 40, 127, 128, 255];
@@ -432,8 +432,8 @@ function testGolden() {
 		for (const r of parts)
 			for (const g of parts)
 				for (const b of parts)
-					check(sameBytes(spin.colourMessage(knob, spin.rgb(r, g, b)), golden.colour[n++]), "colour " + knob + " " + r + " " + g + " " + b);
-	check(n === golden.colour.length, "number of colour messages");
+					check(sameBytes(spin.colorMessage(knob, spin.rgb(r, g, b)), golden.color[n++]), "color " + knob + " " + r + " " + g + " " + b);
+	check(n === golden.color.length, "number of color messages");
 	n = 0;
 	for (let knob = -1; knob <= 16; ++knob)
 		for (let speed = 0; speed < 2; ++speed)
@@ -497,7 +497,7 @@ function testGolden() {
 	const cache = new spin.Cache();
 	const wants = [];
 	for (let i = 0; i < spin.KNOBS; ++i)
-		wants.push({style: spin.BAR, detent: 0, detentColour: 127, colour: spin.BANK_COLOURS[0], speed: 1, maxStep: 0, position: 0});
+		wants.push({style: spin.BAR, detent: 0, detentColor: 127, color: spin.BANK_COLORS[0], speed: 1, maxStep: 0, position: 0});
 	check(golden.cache.length === 2000, "number of steps of the record");
 	for (let step = 0; step < golden.cache.length; ++step) {
 		const forget = rnd(40);
@@ -514,9 +514,9 @@ function testGolden() {
 		else if (field === 1)
 			want.detent = number % 2;
 		else if (field === 2)
-			want.detentColour = number;
+			want.detentColor = number;
 		else if (field === 3)
-			want.colour = number % 5 === 4 ? spin.COLOUR_WHITE : spin.BANK_COLOURS[number % 5];
+			want.color = number % 5 === 4 ? spin.COLOR_WHITE : spin.BANK_COLORS[number % 5];
 		else if (field === 4)
 			want.speed = number % 2;
 		else if (field === 5)

@@ -2,6 +2,7 @@
 // ring patterns, the ranges, and the record of what the hardware shows. No Max or Live code is necessary,
 // so this file also runs in Node (see tests/test_spin_core.js).
 //
+// The names here have US spelling: `color` is `colour` in the C++ file.
 // This file is a port of src/SpinCore.hpp of the Entangled Particles plugin for VCV Rack. The sections
 // have the same order and the same names, so the two files are easy to compare. tests/golden.json holds
 // the results of the C++ file, and the tests compare this file with them.
@@ -43,7 +44,7 @@ const ACTION_NAMES = [
 ];
 const FINE_FACTOR = 0.125;
 
-// Voltage ranges. A bipolar range gives the knob a centre detent on the ring.
+// Voltage ranges. A bipolar range gives the knob a center detent on the ring.
 const RANGES = [
 	{name: "0 V to 10 V", low: 0, high: 10, bipolar: false},
 	{name: "0 V to 5 V", low: 0, high: 5, bipolar: false},
@@ -70,7 +71,7 @@ function fromVolts(volts, range) {
 	const r = RANGES[clampInt(range, 0, RANGE_COUNT - 1)];
 	return clampFloat((volts - r.low) / (r.high - r.low), 0, 1);
 }
-// The position that a reset gives: the centre for a bipolar range, fully left for the others.
+// The position that a reset gives: the center for a bipolar range, fully left for the others.
 function defaultPosition(range) {
 	return RANGES[clampInt(range, 0, RANGE_COUNT - 1)].bipolar ? 0.5 : 0;
 }
@@ -95,24 +96,24 @@ const SMOOTHING_TIMES = [0, 0.005, 0.02, 0.1];
 const SMOOTHING_COUNT = SMOOTHING_TIMES.length;
 const SMOOTHING_NAMES = ["Off", "5 ms", "20 ms", "100 ms"];
 
-// Colour of the bar below a knob: {r, g, b}. Each part is 0 to 127, as the Twister uses.
+// Color of the bar below a knob: {r, g, b}. Each part is 0 to 127, as the Twister uses.
 function rgb(r, g, b) {
 	return {r: r, g: g, b: b};
 }
-function sameColour(a, b) {
+function sameColor(a, b) {
 	return a.r === b.r && a.g === b.g && a.b === b.b;
 }
-const COLOUR_OFF = Object.freeze(rgb(0, 0, 0));
-const COLOUR_WHITE = Object.freeze(rgb(127, 127, 127));
-// Default colour of the knobs of each bank, so you can see on the Twister which bank is in use.
-const BANK_COLOURS = [
+const COLOR_OFF = Object.freeze(rgb(0, 0, 0));
+const COLOR_WHITE = Object.freeze(rgb(127, 127, 127));
+// Default color of the knobs of each bank, so you can see on the Twister which bank is in use.
+const BANK_COLORS = [
 	Object.freeze(rgb(0, 40, 127)),   // blue
 	Object.freeze(rgb(0, 127, 30)),   // green
 	Object.freeze(rgb(127, 50, 0)),   // orange
 	Object.freeze(rgb(127, 0, 90)),   // magenta
 ];
 
-// Hue (0 to 1), saturation and brightness (0 to 1) to a colour.
+// Hue (0 to 1), saturation and brightness (0 to 1) to a color.
 function fromHsv(hue, saturation, value) {
 	hue = hue - Math.floor(hue);
 	const h = hue * 6;
@@ -136,7 +137,7 @@ function fromHsv(hue, saturation, value) {
 		clampInt(Math.trunc(b * 127 + 0.5), 0, 127));
 }
 
-// Colours of the plate behind the knobs (the "face" of the Twister on the panel). Each part is 0 to 255.
+// Colors of the plate behind the knobs (the "face" of the Twister on the panel). Each part is 0 to 255.
 // This is only the look of the panel. It changes nothing on the hardware.
 const FACES = [
 	{name: "Black", r: 24, g: 24, b: 26},
@@ -169,8 +170,8 @@ const NAME_LENGTH = 8;
 // Settings of one knob. They are saved with the device.
 class KnobSettings {
 	constructor() {
-		this.colour = rgb(BANK_COLOURS[0].r, BANK_COLOURS[0].g, BANK_COLOURS[0].b);
-		this.pushColour = rgb(COLOUR_WHITE.r, COLOUR_WHITE.g, COLOUR_WHITE.b);  // while pushed (or while a toggle is on)
+		this.color = rgb(BANK_COLORS[0].r, BANK_COLORS[0].g, BANK_COLORS[0].b);
+		this.pushColor = rgb(COLOR_WHITE.r, COLOR_WHITE.g, COLOR_WHITE.b);  // while pushed (or while a toggle is on)
 		this.style = BAR;
 		this.range = 0;
 		this.action = PUSH_GATE;
@@ -198,7 +199,7 @@ const F_11_65 = Math.fround(11.65);
 // The result is {led, detentRed, detentBlue}. `led` has the brightness of each LED (0 to 1). LED 0 is
 // fully left, LED 5 is at the top, LED 10 is fully right. The detent LED is at the top. It has a red part
 // and a blue part.
-function ringPattern(position, style, detent, detentColour) {
+function ringPattern(position, style, detent, detentColor) {
 	const ring = {led: new Array(RING_LEDS).fill(0), detentRed: 0, detentBlue: 0};
 	position = clampInt(position, 0, 127);
 
@@ -237,9 +238,9 @@ function ringPattern(position, style, detent, detentColour) {
 		if (detent) {
 			if (position === 63 || position === 64) {
 				// In the detent: only the detent LED is on.
-				detentColour = clampInt(detentColour, 0, 127);
-				ring.detentBlue = detentColour / 127;
-				ring.detentRed = (127 - detentColour) / 127;
+				detentColor = clampInt(detentColor, 0, 127);
+				ring.detentBlue = detentColor / 127;
+				ring.detentRed = (127 - detentColor) / 127;
 				return ring;
 			}
 			mask = 0x0400;
@@ -249,9 +250,9 @@ function ringPattern(position, style, detent, detentColour) {
 				fraction = Math.trunc(Math.abs(remainder * 10));
 			}
 			else {
-				const centre = position > 63 ? 63 : 64;
-				dots = Math.trunc((position - centre) / F_15_9);
-				remainder = (position - centre) % F_15_9;
+				const center = position > 63 ? 63 : 64;
+				dots = Math.trunc((position - center) / F_15_9);
+				remainder = (position - center) % F_15_9;
 				if (remainder < 0)
 					dots -= 1;
 				else
@@ -338,14 +339,14 @@ function sysex(...content) {
 function nativeModeMessage(on) {
 	return sysex(0x00, on ? 1 : 0);
 }
-// Ring style and detent of one knob. detentColour: 0 = red, 127 = blue.
-function ringConfigMessage(knob, style, detent, detentColour) {
+// Ring style and detent of one knob. detentColor: 0 = red, 127 = blue.
+function ringConfigMessage(knob, style, detent, detentColor) {
 	return sysex(0x01, 0x00, clampInt(knob, 0, KNOBS - 1), clampInt(style, 0, STYLE_COUNT - 1),
-		detent ? 1 : 0, clampInt(detentColour, 0, 127));
+		detent ? 1 : 0, clampInt(detentColor, 0, 127));
 }
-// Colour of the bar below one knob.
-function colourMessage(knob, colour) {
-	return sysex(0x01, 0x01, clampInt(knob, 0, KNOBS - 1), colour.r & 0x7f, colour.g & 0x7f, colour.b & 0x7f);
+// Color of the bar below one knob.
+function colorMessage(knob, color) {
+	return sysex(0x01, 0x01, clampInt(knob, 0, KNOBS - 1), color.r & 0x7f, color.g & 0x7f, color.b & 0x7f);
 }
 // How one knob sends its steps. speed = true: a fast turn sends larger steps (to maxStep, 1 to 17; 0 = 17).
 function inputModeMessage(knob, speed, maxStep) {
@@ -444,7 +445,7 @@ function freeBank(present, wanted) {
 // ---------------------------------------------------------------------------
 
 // All that the Twister shows and does for one knob ("Show"):
-//   {style, detent, detentColour, colour: {r, g, b}, speed, maxStep, position}
+//   {style, detent, detentColor, color: {r, g, b}, speed, maxStep, position}
 // detent and speed are 0 or 1 (true and false are also accepted). position is 0 to 127.
 
 const UNKNOWN = 0xff;
@@ -457,7 +458,7 @@ class Cache {
 	}
 	forget(knob) {
 		this.sent[knob] = {
-			style: UNKNOWN, detent: UNKNOWN, detentColour: UNKNOWN, colour: rgb(UNKNOWN, UNKNOWN, UNKNOWN),
+			style: UNKNOWN, detent: UNKNOWN, detentColor: UNKNOWN, color: rgb(UNKNOWN, UNKNOWN, UNKNOWN),
 			speed: UNKNOWN, maxStep: UNKNOWN, position: UNKNOWN,
 		};
 	}
@@ -473,21 +474,21 @@ class Cache {
 		const have = this.sent[knob];
 		const detent = want.detent ? 1 : 0;
 		const speed = want.speed ? 1 : 0;
-		if (have.style !== want.style || have.detent !== detent || have.detentColour !== want.detentColour) {
+		if (have.style !== want.style || have.detent !== detent || have.detentColor !== want.detentColor) {
 			if (budget.left <= 0)
 				return false;
-			send(ringConfigMessage(knob, want.style, detent !== 0, want.detentColour));
+			send(ringConfigMessage(knob, want.style, detent !== 0, want.detentColor));
 			--budget.left;
 			have.style = want.style;
 			have.detent = detent;
-			have.detentColour = want.detentColour;
+			have.detentColor = want.detentColor;
 		}
-		if (!sameColour(have.colour, want.colour)) {
+		if (!sameColor(have.color, want.color)) {
 			if (budget.left <= 0)
 				return false;
-			send(colourMessage(knob, want.colour));
+			send(colorMessage(knob, want.color));
 			--budget.left;
-			have.colour = rgb(want.colour.r, want.colour.g, want.colour.b);
+			have.color = rgb(want.color.r, want.color.g, want.color.b);
 		}
 		if (have.speed !== speed || have.maxStep !== want.maxStep) {
 			if (budget.left <= 0)
@@ -515,13 +516,13 @@ module.exports = {
 	RANGES, RANGE_COUNT, clampInt, clampFloat, toVolts, fromVolts, defaultPosition, ringPosition,
 	RESOLUTION_STEPS, RESOLUTION_COUNT, RESOLUTION_NAMES,
 	SMOOTHING_TIMES, SMOOTHING_COUNT, SMOOTHING_NAMES,
-	rgb, sameColour, COLOUR_OFF, COLOUR_WHITE, BANK_COLOURS, fromHsv,
+	rgb, sameColor, COLOR_OFF, COLOR_WHITE, BANK_COLORS, fromHsv,
 	FACES, FACE_COUNT, FACE_IMAGE, faceIsLight, IMAGE_LEVELS, IMAGE_LEVEL_COUNT, IMAGE_LEVEL_NAMES,
 	NAME_LENGTH, KnobSettings,
 	ringPattern,
 	DEFAULT_CHANNEL, CC_TURN, CC_PUSH, CC_SIDE,
 	SIDE_PREVIOUS_BANK, SIDE_NEXT_BANK, SIDE_BOTTOM_LEFT, SIDE_BOTTOM_RIGHT,
-	sysex, nativeModeMessage, ringConfigMessage, colourMessage, inputModeMessage, ringPositionMessage,
+	sysex, nativeModeMessage, ringConfigMessage, colorMessage, inputModeMessage, ringPositionMessage,
 	identityRequestMessage, identityDate, MINIMUM_FIRMWARE_DATE,
 	EVENT_NONE, EVENT_TURN, EVENT_PUSH, EVENT_SIDE, decode,
 	nextBank, freeBank,

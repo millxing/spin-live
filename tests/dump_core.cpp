@@ -99,8 +99,8 @@ int main() {
 		std::printf("%s[\"%s\",%d,%d,%d,%d]", i ? "," : "", spin::FACES[i].name, spin::FACES[i].r, spin::FACES[i].g,
 			spin::FACES[i].b, spin::faceIsLight(i) ? 1 : 0);
 	close();
-	// off, white, then the bank colours: [r, g, b]
-	open("colours");
+	// off, white, then the bank colors: [r, g, b]
+	open("colors");
 	std::printf("[%d,%d,%d],[%d,%d,%d]", spin::COLOUR_OFF.r, spin::COLOUR_OFF.g, spin::COLOUR_OFF.b,
 		spin::COLOUR_WHITE.r, spin::COLOUR_WHITE.g, spin::COLOUR_WHITE.b);
 	for (int i = 0; i < spin::BANKS; ++i)
@@ -115,20 +115,20 @@ int main() {
 	}
 	close();
 
-	// Rings: [position, style, detent, detentColour, 11 LEDs, detentRed, detentBlue]
+	// Rings: [position, style, detent, detent color, 11 LEDs, detentRed, detentBlue]
 	open("rings");
 	first = true;
-	const int detentColours[5] = {0, 64, 127, -3, 200};
+	const int detentColors[5] = {0, 64, 127, -3, 200};
 	for (int style = -1; style <= 4; ++style)
 		for (int detent = 0; detent < 2; ++detent)
 			for (int c = 0; c < 5; ++c) {
-				// The detent colour changes the result only at positions 63 and 64.
+				// The detent color changes the result only at positions 63 and 64.
 				for (int position = -5; position <= 140; ++position) {
 					if (c > 0 && position != 63 && position != 64)
 						continue;
-					spin::Ring ring = spin::ringPattern(position, style, detent != 0, detentColours[c]);
+					spin::Ring ring = spin::ringPattern(position, style, detent != 0, detentColors[c]);
 					sep(first);
-					std::printf("\n[%d,%d,%d,%d", position, style, detent, detentColours[c]);
+					std::printf("\n[%d,%d,%d,%d", position, style, detent, detentColors[c]);
 					for (int i = 0; i < spin::RING_LEDS; ++i)
 						std::printf(",%.9g", ring.led[i]);
 					std::printf(",%.9g,%.9g]", ring.detentRed, ring.detentBlue);
@@ -152,7 +152,7 @@ int main() {
 		std::printf("%s%d", k > -8 ? "," : "", spin::ringPosition(k / 1024.f));
 	close();
 
-	// Colours from hue = h / 32, saturation = s / 4, value = v / 4: [h, s, v, r, g, b]
+	// Colors from hue = h / 32, saturation = s / 4, value = v / 4: [h, s, v, r, g, b]
 	open("hsv");
 	first = true;
 	for (int h = -40; h <= 72; ++h)
@@ -183,7 +183,7 @@ int main() {
 					printMessage(spin::ringConfigMessage(knob, style, detent != 0, detentInputs[c]));
 				}
 	close();
-	open("colour");
+	open("color");
 	first = true;
 	const int parts[6] = {0, 1, 40, 127, 128, 255};
 	for (int knob = -1; knob <= 16; ++knob)
