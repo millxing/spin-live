@@ -221,6 +221,7 @@ The lamp and the words under **Twister** show the state of the Twister. Click th
 | --- | --- |
 | Green lamp, `Connected` | Connected. The explanation shows the firmware date. |
 | `Not found` | The Twister does not answer. |
+| `Surface stuck` | Live's MaxForLive control surface gives no reply at all. See [Problems](#problems). |
 | `No control surface` | Live has no MaxForLive control surface. See [Setup](#setup). |
 | `Surface problem` | Live has a MaxForLive control surface, but it did not accept all of Spin's controls. |
 | Orange lamp, `Old firmware` | The firmware is older than 17 September 2026. Spin does not send anything to such a Twister; it stays in its normal mode. |
@@ -249,7 +250,8 @@ The lamp and the words under **Twister** show the state of the Twister. Click th
 | A knob turns but nothing is recorded | Switch on **Automation Arm** in Live. In the Session, the track must also be armed and a clip must be recording. |
 | A knob does not follow its automation any more | You moved it by hand, so Live suspended the automation. Click **Re-Enable Automation** in Live. |
 | A map came out as Remote though new maps are Mod | The control moves in steps. Live cannot modulate those. |
-| `Not found` | Check the USB cable. Check that the MaxForLive control surface has Midi Fighter Twister as both Input and Output. Check that Spin in Rack is not using it. |
+| `Not found` | Check the USB cable. Check that the MaxForLive control surface has Midi Fighter Twister as both Input and Output: after you plug the Twister in again, Live can reset both to **None**, and the Twister can appear under a new name such as **Midi Fighter Twister #2**. Check that Spin in Rack is not using it. |
+| `Surface stuck` | Live's MaxForLive control surface has stopped answering Spin. A deleted Max for Live device that kept its MIDI connection can leave it in this state (Spin before version 1.2 did that when you deleted the device that was using the Twister). In Live's Settings, set the control surface from **MaxForLive** to **None** and back to **MaxForLive**, then set Input and Output to Midi Fighter Twister again. |
 | `Old firmware`, orange lamp | Update the Twister with the Midi Fighter Utility. |
 | `In use by another Spin` | Delete the other Spin device, switch its **Use Twister** off, or switch that device off. |
 | `Device off` | Switch Spin on with the on/off button in its title bar. |

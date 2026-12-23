@@ -29,7 +29,9 @@ with tempfile.TemporaryDirectory() as folder:
     script = Path(folder) / "windows.swift"
     script.write_text(SWIFT)
     lines = subprocess.run(["swift", str(script)], capture_output=True, text=True).stdout.split("\n")
-    number, wx, wy, ww, wh = [float(v) for v in lines[0].split()]
+    # The largest window is the main window (the Settings window of Live is a window too).
+    windows = [[float(v) for v in line.split()] for line in lines if line.strip()]
+    number, wx, wy, ww, wh = max(windows, key=lambda w: w[3] * w[4])
     full = Path(folder) / "window.png"
     subprocess.run(["screencapture", "-x", "-o", "-l", str(int(number)), str(full)], check=True)
     image = Image.open(full)

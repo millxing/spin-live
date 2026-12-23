@@ -218,6 +218,14 @@ log("script loaded");
 let surface = null;        // LiveAPI of the "MaxForLive" control surface
 let watches = [];
 let misses = 0;
+// The time of the oldest question that has no reply yet (0: no open question). A reply is the answer of
+// the Twister or the word "timeout" from Live.
+let askedAt = 0;
+// Live gives "timeout" 1 second after a question. No reply of any kind after this time: Live's control
+// surface does not work (it has no MIDI output, or it stopped).
+const SILENCE_MS = 1600;
+// Live's control surface gave no reply to the last question (the status is "Surface stuck" then).
+let surfaceSilent = false;
 let sentCount = 0;
 let surfaceTurn = 0;       // which of the "MaxForLive" control surfaces to try
 let controlsRefused = false;  // the control surface did not accept all controls of Spin
@@ -271,9 +279,20 @@ function findSurfaces() {
 	return slots;
 }
 
-function valueCallback() {
-	// Nothing. The values come as "received_midi" from live.object. But Live sends the messages of a
-	// control to the device only while something observes its value, so this function must exist.
+// The messages of the Twister come through the value observers of the controls: one observer for each
+// knob turn, knob push and side button. Tested in Live 13 beta 31 with a real Twister: the observers give
+// every message, also many equal values one after the other (431 of 431 messages of a turned knob).
+//
+// Spin does not use "grab_midi" of the control surface. With "grab_midi", a deleted device keeps the MIDI
+// connection of Live's control surface for all time, and no other Spin gets a reply (tested).
+function controlWatch(number) {
+	return function () {
+		// The observer gives ["value", number]. At its start it gives ["value", "bang"] and ["id", n].
+		const a = [].concat.apply([], arrayfromargs(arguments));
+		if (a[0] !== "value" || typeof a[1] !== "number")
+			return;
+		twisterInput([0xb0 | core.DEFAULT_CHANNEL, number, a[1]]);
+	};
 }
 
 // Finds the control surface and asks for the messages of the Twister. Returns true if it is found.
@@ -324,7 +343,7 @@ function connectSurfaceNow() {
 				throw new Error("the control surface did not give the control");
 			surface.call("grab_control", c[0]);
 			grabbed.push(c[0]);
-			const watch = new LiveAPI(valueCallback, "id " + found[1]);
+			const watch = new LiveAPI(controlWatch(c[1]), "id " + found[1]);
 			watch.property = "value";
 			watches.push(watch);
 			++observed;
@@ -343,8 +362,6 @@ function connectSurfaceNow() {
 		surface = null;
 		return false;
 	}
-	outlet(0, "call", "release_midi");
-	outlet(0, "call", "grab_midi");
 	return true;
 }
 
@@ -373,10 +390,8 @@ function releaseControls() {
 	grabbed = [];
 }
 function releaseSurface() {
-	if (surface) {
+	if (surface)
 		releaseControls();
-		outlet(0, "call", "release_midi");
-	}
 	dropWatches();
 	surface = null;
 }
@@ -400,6 +415,21 @@ const askTask = new Task(function () {
 			++surfaceTurn;
 		return;
 	}
+	if (askedAt && Date.now() - askedAt >= SILENCE_MS) {
+		// Live's control surface gave no reply at all. Without this, the status would stay as it was (for
+		// example "Connected") for all time.
+		askedAt = 0;
+		if (!surfaceSilent)
+			log("no reply from the control surface");
+		surfaceSilent = true;
+		// No quick second question here: this question is the second one.
+		misses = Math.max(misses, 1);
+		identityTimeout();
+		if (!surface)
+			return;
+	}
+	if (!askedAt)
+		askedAt = Date.now();
 	outlet(0, ["call", "send_receive_sysex"].concat(core.identityRequestMessage(), ["timeout", 1.0]));
 }, this);
 askTask.interval = 2000;
@@ -462,7 +492,7 @@ function identityTimeout() {
 		model.setConnected(false);
 		model.firmwareDate = 0;
 	}
-	setStatus("waiting");
+	setStatus(surfaceSilent ? "silent" : "waiting");
 	askTask.interval = 2000;
 	// The user can change the control surfaces in Live's settings. Look for the control surface again,
 	// and try the next "MaxForLive" control surface if there is more than one.
@@ -487,6 +517,8 @@ function stopTwister(why) {
 	if (why !== "other")
 		releaseClaim();
 	misses = 0;
+	askedAt = 0;
+	surfaceSilent = false;
 	askTask.interval = 2000;
 	setStatus(why);
 }
@@ -513,27 +545,29 @@ function setStatus(text) {
 	// These conditions need an action of the user: the text that explains them opens by itself.
 	// "In use by another Spin" is not one of them: a Set with a Spin on each of three tracks is usual, and
 	// the text would cover the knobs of two of them. A click on the status opens it.
-	showHelp(text === "surface" || text === "old" || text === "controls");
+	showHelp(text === "surface" || text === "old" || text === "controls" || text === "silent");
 	if (helpOpen)
 		palette = -1;
 	redraw();
 }
 
-// From live.object (inlet 1).
-function received_midi() {
+// A message of the Twister (from the observers of the controls).
+function twisterInput(bytes) {
 	// Only from the Twister that answered, and only while this device has it. A different controller
 	// on the same control surface can send the same controller numbers.
 	if (!model.connected || shared.owner !== instanceName)
 		return;
 	misses = 0;
 	wake();
-	model.receive(arrayfromargs(arguments).map(Number));
+	model.receive(bytes);
 	model.sync(send);
 	if (askTask.interval > 1000 && model.anyPushed())
 		askTask.interval = 1000;
 }
 function send_receive_sysex() {
 	const a = arrayfromargs(arguments);
+	askedAt = 0;
+	surfaceSilent = false;
 	if (a.length && Number(a[0]) === 0xf0)
 		identityAnswer(a.map(Number));
 	else
@@ -1960,13 +1994,34 @@ function bang() {
 
 // The device goes away (deleted, or the Live Set closes).
 //
-// The script can not give the Twister back at this moment. Tested in Live 13: when Max frees the device
-// (freebang, notifydeleted), Live has cut the device off already. LiveAPI gives 0 for each question and
-// "send_midi" goes nowhere. An observer of the devices of the track does not tell the script before
-// that. And native mode has no time limit in the Twister. So the Twister stays in native mode, with its
-// last colors, until the next Spin takes it or the user pushes the two bottom side buttons. The manual
-// says this. Before the user deletes the device, "Use Twister" off gives the Twister back.
+// Tested in Live 13 beta 31. Max does not call "notifydeleted" of a v8ui script in a device; freebang in
+// the patcher sends "freed". When the track is deleted or the Set closes, the script can still talk to
+// Live at that moment. When only the device is deleted, Live has cut the device off already: LiveAPI
+// gives 0 and messages to live.object go nowhere. So the script can not send "native mode off" then,
+// and the Twister stays in native mode, with its last colors, until the next Spin takes it or the user
+// pushes the two bottom side buttons. The manual says this. Before the user deletes the device, "Use
+// Twister" off gives the Twister back.
+//
+// For the same reason Spin keeps nothing in Live's control surface that only the device can give back
+// (see controlWatch): a deleted device must not block the next Spin.
+// Live deletes the device (also: the Set closes, the track is deleted). From freebang in the patcher.
+function freed() {
+	notifydeleted();
+}
+// Max does not call this by itself for a v8ui script in a device (tested): "freed" calls it.
 function notifydeleted() {
+	// <dev>
+	log("the device is deleted" + (surface ? ": gives the controls back" : ""));
+	// </dev>
+	// Gives the controls back and stops the observers (this works when the track is deleted; when only
+	// the device is deleted, Live has cut the device off already and this does nothing).
+	if (surface) {
+		try {
+			releaseSurface();
+		}
+		catch (error) {
+		}
+	}
 	releaseClaim();
 	// The observers stop. An observer that is only forgotten can stay active in Live.
 	dropWatches();
@@ -2514,6 +2569,7 @@ const STATUS_TEXT = {
 	start: "Searching",
 	surface: "No control surface",
 	waiting: "Not found",
+	silent: "Surface stuck",
 	ok: "Connected",
 	old: "Old firmware",
 	controls: "Surface problem",
@@ -2544,8 +2600,13 @@ function helpText() {
 	if (status === "waiting")
 		return ["The Twister does not answer",
 			"Check the USB cable.",
-			settings + " The MaxForLive control surface must have Midi Fighter Twister as its Input and its Output.",
+			settings + " The MaxForLive control surface must have Midi Fighter Twister as its Input and its Output. After you connect the Twister again, they can show None, and the name can have a number (Midi Fighter Twister #2).",
 			"Spin in VCV Rack can not use the Twister at the same time. The Twister must use MIDI channel 4 as its system channel (the setting it has when new)."];
+	if (status === "silent")
+		return ["Live's control surface does not answer",
+			"The MaxForLive control surface gives no reply to Spin. A deleted Max for Live device that kept its MIDI connection can leave it in this state (Spin before version 1.2 did that).",
+			settings + " Set the Control Surface from MaxForLive to None and back to MaxForLive. Then set its Input and its Output to Midi Fighter Twister again.",
+			"Spin finds the Twister some seconds later."];
 	if (status === "old")
 		return ["The firmware of this Twister is too old",
 			"It has the firmware of " + firmwareText(model.firmwareDate) + ". Spin needs the firmware of "
@@ -2655,7 +2716,7 @@ function paintHelp(g) {
 	const tall = needed > 2 * CELL_H;
 	const h = tall ? 4 * CELL_H : 2 * CELL_H, y = GRID_Y + (tall ? 0 : CELL_H);
 	const first = y + Math.max(0, (h - needed) / 2) + pad + 8;
-	const warning = status === "old" || status === "surface" || status === "other" || status === "waiting" || status === "controls";
+	const warning = status === "old" || status === "surface" || status === "other" || status === "waiting" || status === "silent" || status === "controls";
 	paintPopup(g, x, y, w, h, warning);
 	if (warning)
 		rgba(g, 255, 170, 70);

@@ -25,7 +25,7 @@ import re
 HERE = Path(__file__).resolve().parent
 RELEASE = "--release" in sys.argv
 NO_INSTALL = "--no-install" in sys.argv
-VERSION = "1.1"
+VERSION = "1.2"
 SOURCE = HERE / "src"
 BUILD = HERE / "build"
 INSTALL = Path.home() / "Music/Ableton/User Library/Spin"
@@ -116,6 +116,13 @@ line("obj-device", 0, "obj-script", 0)
 line("obj-script", 0, "obj-surface", 0)
 line("obj-script", 1, "obj-surface", 1)
 line("obj-surface", 0, "obj-script", 1)
+# Live deletes the device: freebang tells the script, which gives its controls and its claim back. Max
+# does not call "notifydeleted" of a v8ui script in a device (tested in Live 13 beta 31).
+obj("obj-free", "freebang", 1, ["bang"], 260.0, 100.0, 60.0)
+box("obj-free-m", maxclass="message", text="freed", numinlets=2, numoutlets=1, outlettype=[""],
+    patching_rect=[260.0, 130.0, 50.0, 22.0])
+line("obj-free", 0, "obj-free-m", 0)
+line("obj-free-m", 0, "obj-script", 0)
 # Live tells when the user selects a different theme: the panels have the colors of the theme.
 obj("obj-colors", "live.colors", 1, ["", "bang"], 350.0, 20.0, 70.0, varname="colors")
 box("obj-colors-m", maxclass="message", text="themechanged", numinlets=2, numoutlets=1, outlettype=[""],
