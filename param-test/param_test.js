@@ -11,7 +11,7 @@ mgraphics.init();
 mgraphics.relative_coords = 0;
 mgraphics.autofill = 0;
 
-const LOG_PATH = "/Users/robschoen/Dropbox/CC/Racks/spin-live/param-test/log.txt";
+const LOG_PATH = "";   // set the full path of a log file here
 const NAMES = ["p_auto", "p_stored", "p_hidden", "p_toggle", "p_blob"];
 let lines = [];
 const start = Date.now();

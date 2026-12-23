@@ -538,6 +538,11 @@ else:
     if not NO_INSTALL:
         for script in SCRIPTS:
             shutil.copyfile(SOURCE / script, INSTALL / script)
+        # The test build writes its log beside this file.
+        device, count = re.subn(r'const LOG_PATH = "[^"]*";', 'const LOG_PATH = %s;' % json.dumps(str(HERE / "log.txt")),
+                                (SOURCE / "spin_device.js").read_text())
+        assert count == 1, "the log path changed"
+        (INSTALL / "spin_device.js").write_text(device)
     if "--script" not in sys.argv:
         data = amxd(patcher)
         (BUILD / NAME).write_bytes(data)

@@ -12,7 +12,7 @@ autowatch = 1;
 inlets = 2;
 outlets = 4;
 
-const LOG_PATH = "/Users/robschoen/Dropbox/CC/Racks/spin-live/connection-test/log.txt";
+const LOG_PATH = "";   // set the full path of a log file here
 const STATUS = 0xb3;  // control change on the system channel of the Twister (channel 4)
 const CC_TURN = 64, CC_PUSH = 80, CC_SIDE = 96;
 const KNOBS = 16, SIDE_BUTTONS = 6;

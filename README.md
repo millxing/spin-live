@@ -29,7 +29,7 @@ It is the Max for Live sibling of the Spin module in the Entangled Particles plu
 
 You do this once.
 
-1. Put `Spin.amxd` anywhere you like. Live's User Library is a good place. It is a single file with nothing else to install.
+1. Download `Spin.amxd` from the [latest release](https://github.com/millxing/spin-live/releases/latest) and put it anywhere you like. Live's User Library is a good place. It is a single file with nothing else to install.
 2. Connect the Twister.
 3. In Live, open **Settings** and select **Link, Tempo & MIDI**.
 4. Set one **Control Surface** to **MaxForLive**. Set its **Input** and its **Output** to **Midi Fighter Twister**.
@@ -293,3 +293,7 @@ python3 -B build.py                # test build, with test commands and a log
 ```
 
 The release build holds its script inside the device. The test build keeps the four scripts as files beside the device, listens for test commands on UDP port 7405 and writes `log.txt`; do not give that one to anybody.
+
+## License
+
+Spin for Live is released under the [MIT License](LICENSE).

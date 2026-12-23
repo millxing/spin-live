@@ -32,8 +32,9 @@ const logic = require("spin_logic.js");
 const KNOBS = core.KNOBS;
 const BANKS = core.BANKS;
 
-// Test log. An empty path gives no log file. build.py sets an empty path in the release build.
-const LOG_PATH = "/Users/robschoen/Dropbox/CC/Racks/spin-live/log.txt";
+// Test log. An empty path gives no log file. build.py writes the path of "log.txt" in this folder into
+// the test build, and keeps the empty path in the release build.
+const LOG_PATH = "";
 
 // ---------------------------------------------------------------------------
 // Layout (pixels). build.py puts the Live controls at the same places.
