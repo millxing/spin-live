@@ -1,0 +1,14 @@
+# macOS and Python leftovers
+.DS_Store
+__pycache__/
+*.pyc
+
+# Logs written by the test builds
+log.txt
+*.log
+
+# Build output. Only the finished one-file device is kept.
+/build/*
+!/build/release/
+/build/release/*
+!/build/release/Spin.amxd
