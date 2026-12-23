@@ -562,13 +562,14 @@ model.onPosition = function (bank, knob, source) {
 };
 model.onGate = function (bank, knob, source) {
 	if (source !== "live") {
-		// A toggle is saved always. A push of the other actions (Gate, Reset, Fine) is on only while the
-		// knob is held, so it is written only while Live records automation (the pushes then become
-		// automation of the push parameter, and a map of the push plays again with them).
-		// A parameter that is on goes off with its gate in each case.
+		// The hand of the user changed the gate. When this goes to the push parameter in Live: see
+		// gateWrite in spin_logic.js. While Live records, the pushes become automation of the push
+		// parameter. While such automation plays, the write stops it: the hand wins, as with a knob.
 		const on = model.gate[bank][knob];
-		const action = model.knobs[bank][knob].action;
-		if (action === core.PUSH_TOGGLE || recording || (!on && gateParam[bank][knob]))
+		const toggle = model.knobs[bank][knob].action === core.PUSH_TOGGLE;
+		// The question to Live is only necessary when nothing else decides.
+		const plays = !toggle && !recording && !(!on && gateParam[bank][knob]) && gateAutomationPlays(bank, knob);
+		if (logic.gateWrite(toggle, recording, plays, on, gateParam[bank][knob]))
 			writeGate(bank, knob, on);
 	}
 	sendMapValue(slotOf(SLOT_PUSH, bank, knob));
@@ -595,6 +596,25 @@ function writeGate(bank, knob, on) {
 	gateParam[bank][knob] = on;
 	if (gateObjects)
 		gateObjects[bank][knob].message("set", on ? 1 : 0);
+}
+// True if automation of the push parameter of a knob plays now (Live's automation_state 1; 2 is
+// automation that the user stopped with a change by hand).
+let gateParameterIds = null;   // [bank][knob] the id of the push parameter in Live (see watchAutomation)
+let gateProbe = null;
+function gateAutomationPlays(bank, knob) {
+	const id = gateParameterIds ? gateParameterIds[bank][knob] : 0;
+	if (!id)
+		return false;
+	try {
+		if (!gateProbe)
+			gateProbe = new LiveAPI("id " + id);
+		else
+			gateProbe.id = id;
+		return Number([].concat(gateProbe.get("automation_state"))[0]) === 1;
+	}
+	catch (error) {
+		return false;
+	}
 }
 // A push parameter of a knob that is not a toggle must not stay on (after the action of the knob changed).
 function tidyGates(bank) {
@@ -796,6 +816,13 @@ function gate(index, value) {
 	if (b < 0 || b >= BANKS)
 		return;
 	gateParam[b][k] = value !== 0;
+	if (logic.handKeepsGate(model.pushed[b][k], model.knobs[b][k].action === core.PUSH_TOGGLE, model.gate[b][k], value !== 0)) {
+		// The user holds this knob down, and Live gives its push parameter a different value (automation
+		// plays). The hand wins: its state goes back to the parameter. Live then stops the automation of
+		// this parameter, as it does when the user moves an automated control.
+		writeGate(b, k, model.gate[b][k]);
+		return;
+	}
 	model.setGate(b, k, value !== 0, "live");
 	if (b === model.activeBank) {
 		wake();
@@ -1014,12 +1041,17 @@ function setting() {
 	else if (name === "copy") {
 		// The menu "More...".
 		const keep = modValues(bank);
+		// A knob whose push has a map keeps what its push does: a Toggle that is on must not go off, and
+		// the control that it switches in Live with it.
+		const pushMapped = [];
+		for (let k = 0; k < KNOBS; ++k)
+			pushMapped.push(!!mapId[slotOf(SLOT_PUSH, bank, k)]);
 		if (a[1] === 1)
-			changed = model.copyKnob(bank, selected, spin.COPY_ROW, false);
+			changed = model.copyKnob(bank, selected, spin.COPY_ROW, false, pushMapped);
 		else if (a[1] === 2)
-			changed = model.copyKnob(bank, selected, spin.COPY_COLUMN, false);
+			changed = model.copyKnob(bank, selected, spin.COPY_COLUMN, false, pushMapped);
 		else if (a[1] === 3)
-			changed = model.copyKnob(bank, selected, spin.COPY_ALL, false);
+			changed = model.copyKnob(bank, selected, spin.COPY_ALL, false, pushMapped);
 		else if (a[1] === 4)
 			changed = model.copyKnob(bank, selected, spin.COPY_ALL, true);
 		else if (a[1] === 5) {
@@ -1239,16 +1271,18 @@ const automationTask = new Task(function () { watchAutomation(); }, this);
 function watchAutomation() {
 	try {
 		if (!knobParameterIds) {
-			const ids = [];
-			for (let b = 0; b < BANKS; ++b)
+			const ids = [], pushIds = [];
+			for (let b = 0; b < BANKS; ++b) {
 				ids.push(new Array(KNOBS).fill(0));
+				pushIds.push(new Array(KNOBS).fill(0));
+			}
 			const probe = new LiveAPI("this_device");
 			const list = [].concat(probe.get("parameters")).filter(function (item) { return item !== "id"; }).map(Number);
 			for (const id of list) {
 				probe.id = id;
-				const found = /^Bank (\d) Knob (\d+)$/.exec([].concat(probe.get("name")).join(" "));
+				const found = /^Bank (\d) (Knob|Push) (\d+)$/.exec([].concat(probe.get("name")).join(" "));
 				if (found)
-					ids[Number(found[1]) - 1][Number(found[2]) - 1] = id;
+					(found[2] === "Knob" ? ids : pushIds)[Number(found[1]) - 1][Number(found[3]) - 1] = id;
 			}
 			// In the first moment of a device Live does not have its parameters yet: ask again later.
 			let found = 0;
@@ -1263,6 +1297,7 @@ function watchAutomation() {
 				return;
 			}
 			knobParameterIds = ids;
+			gateParameterIds = pushIds;
 			// Live can attach the automation to a new device a moment after it gives the parameters, and
 			// then it sends no message. So read the states one more time.
 			automationTask.schedule(2000);

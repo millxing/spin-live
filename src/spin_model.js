@@ -549,7 +549,10 @@ class Model {
 
 	// Copies the settings of a knob to other knobs of its bank. The names, the ranges of the mappings
 	// and the defaults do not change. colorsOnly: only the two colors are copied.
-	copyKnob(bank, knob, group, colorsOnly) {
+	// keepAction: for each knob of the bank, true if it keeps the action of its push. The device gives
+	// this for a knob whose push has a map: a Toggle that is on would go off as a Gate, and the control
+	// that it switches in Live would switch with it.
+	copyKnob(bank, knob, group, colorsOnly, keepAction) {
 		let changed = false;
 		const from = this.knobs[bank][knob];
 		for (let i = 0; i < KNOBS; ++i) {
@@ -560,7 +563,8 @@ class Model {
 			if (!colorsOnly) {
 				changes.style = from.style;
 				changes.bipolar = from.bipolar;
-				changes.action = from.action;
+				if (!(keepAction && keepAction[i]))
+					changes.action = from.action;
 			}
 			if (this.setKnob(bank, i, changes))
 				changed = true;

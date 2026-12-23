@@ -381,6 +381,20 @@ function testSettings() {
 	m.copyKnob(1, 5, spin.COPY_ALL);
 	check(m.knobs[1].every((k) => k.style === core.DOT && k.action === core.PUSH_FINE));
 	check(m.copyKnob(1, 5, spin.COPY_ALL) === false);
+	// A knob that keeps the action of its push (its push has a map): a Toggle that is on stays on.
+	m.setKnob(1, 9, {action: core.PUSH_TOGGLE});
+	m.setGate(1, 9, true, "panel");
+	m.setKnob(1, 5, {action: core.PUSH_GATE, style: core.BAR});
+	const keepAction = new Array(core.KNOBS).fill(false);
+	keepAction[9] = true;
+	check(m.copyKnob(1, 5, spin.COPY_ALL, false, keepAction));
+	check(m.knobs[1][9].action === core.PUSH_TOGGLE && m.gate[1][9] === true && m.knobs[1][9].style === core.BAR);
+	check(m.knobs[1][10].action === core.PUSH_GATE && m.knobs[1][10].style === core.BAR);
+	// With no such list the action is copied, and the toggle goes off.
+	m.copyKnob(1, 5, spin.COPY_ALL);
+	check(m.knobs[1][9].action === core.PUSH_GATE && m.gate[1][9] === false);
+	m.setKnob(1, 5, {action: core.PUSH_FINE, style: core.DOT});
+	m.copyKnob(1, 5, spin.COPY_ALL);
 	// The other banks did not change.
 	check(m.knobs[2].every((k) => k.style === core.BAR));
 

@@ -301,7 +301,7 @@ menu("copy", ["More...", "Copy to row", "Copy to column", "Copy to all 16", "Col
               "Set default here", "Usual default", "Reset knob settings", "Map knobs in a row", "Map a device",
               "Reset bank settings"], [KNOB_L, ROW_6, KNOB_R - KNOB_L, 15.0], 460.0,
      "Copy: gives ring, polarity, push and colors of the selected knob to its row, its column or all 16 knobs "
-     "of the bank (or only the colors). Names, maps and defaults do not change. "
+     "of the bank (or only the colors). Names, maps and defaults do not change, and a knob whose push has a map keeps what its push does. "
      "Set default here: the value that the knob has now becomes its default, where Reset and a double-click go. "
      "Usual default: the default is the left end again (the center for a bipolar knob). "
      "Reset knob settings: the settings of the selected knob as in a new device. Its value and its maps stay, as does what a mapped push does, "

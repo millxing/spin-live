@@ -191,9 +191,25 @@ function settingsKeptOnReset(turnMapped, pushMapped) {
 	return keys;
 }
 
+// The hand of the user (the Twister or the mouse) changed the gate of a knob. True: the new state goes
+// to the push parameter in Live.
+// A toggle is saved always. A push of the other actions (Gate, Reset, Fine) is on only while the knob
+// is held, so it is written only when Live must know it: while Live records automation, and while
+// automation of the push parameter plays (the write stops that automation, as a move of a control by
+// the user does: the hand wins). A parameter that is on goes off with its gate in each case.
+function gateWrite(toggle, recording, automationPlays, on, parameterOn) {
+	return !!(toggle || recording || automationPlays || (!on && parameterOn));
+}
+// Live gave the push parameter a value (automation plays) while the user holds the knob down. True: the
+// hand wins, and the state of the hand goes back to the parameter. A toggle has no hand that holds it:
+// it follows Live.
+function handKeepsGate(held, toggle, gateOn, liveOn) {
+	return !!(held && !toggle && gateOn !== liveOn);
+}
+
 const exported = {
 	clamp, remoteRangeFor, modRangeFor, twisterFirmwareDate, ClaimWatch, writeDecision, followAllowed,
-	nextFreeKnob, devicePlan, settingsKeptOnReset,
+	nextFreeKnob, devicePlan, settingsKeptOnReset, gateWrite, handKeepsGate,
 };
 if (typeof module !== "undefined" && module.exports)
 	module.exports = exported;

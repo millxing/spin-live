@@ -244,6 +244,20 @@ function testFollowAndMaps() {
 	// A push with a map keeps its action: a Toggle that is on must not go off (and its device with it).
 	check(same(logic.settingsKeptOnReset(false, true), ["action", "pushMin", "pushMax"]));
 	check(logic.settingsKeptOnReset(true, true).length === 8);
+	// A push by hand and the push parameter in Live. A toggle is written always.
+	check(logic.gateWrite(true, false, false, true, false) && logic.gateWrite(true, false, false, false, true));
+	// A Gate push is not written outside recording (no undo step for each push)...
+	check(!logic.gateWrite(false, false, false, true, false) && !logic.gateWrite(false, false, false, false, false));
+	// ...but it is written while Live records, and while automation of the push plays (the hand wins).
+	check(logic.gateWrite(false, true, false, true, false) && logic.gateWrite(false, true, false, false, false));
+	check(logic.gateWrite(false, false, true, true, false) && logic.gateWrite(false, false, true, false, false));
+	// A parameter that is on goes off with its gate.
+	check(logic.gateWrite(false, false, false, false, true));
+	// Automation gives a value while the user holds the knob: the hand wins when the two differ.
+	check(logic.handKeepsGate(true, false, true, false));
+	check(!logic.handKeepsGate(true, false, true, true));
+	check(!logic.handKeepsGate(false, false, false, true) && !logic.handKeepsGate(false, false, true, false));
+	check(!logic.handKeepsGate(true, true, true, false));
 }
 
 testRemoteRange();
