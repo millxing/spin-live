@@ -99,6 +99,7 @@ function testTwisterInput() {
 	check(h.events.length === count);
 
 	// Push action: gate.
+	m.setKnob(0, 1, {action: core.PUSH_GATE});
 	check(m.gate[0][1] === false);
 	h.push(1, true);
 	check(m.gate[0][1] === true);
@@ -121,7 +122,7 @@ function testTwisterInput() {
 	check(closeTo(m.position[0][3], 0.5));
 	check(m.valueText(0, 3) === "0 %");
 	h.push(3, false);
-	m.setKnob(0, 6, {action: core.PUSH_RESET});
+	// An unconfigured knob resets on push.
 	m.setPosition(0, 6, 0.9, "panel");
 	h.push(6, true);
 	check(m.position[0][6] === 0);
@@ -340,9 +341,12 @@ function testBanks() {
 function testSettings() {
 	console.log("settings, save and load");
 	const m = new spin.Model();
+	for (const bank of m.knobs)
+		for (const knob of bank)
+			check(knob.action === core.PUSH_RESET);
 	// Values out of range are limited.
 	check(m.setKnob(0, 0, {style: 9}) && m.knobs[0][0].style === core.SPREAD_BAR);
-	check(m.setKnob(0, 0, {action: -3}) === false && m.knobs[0][0].action === core.PUSH_GATE);
+	check(m.setKnob(0, 0, {action: -3}) === true && m.knobs[0][0].action === core.PUSH_GATE);
 	check(m.setKnob(0, 0, {color: core.rgb(300, 1, 2)}) && m.knobs[0][0].color.r === (300 & 0x7f));
 	// The same value again: no change.
 	check(m.setKnob(0, 0, {style: core.SPREAD_BAR, bipolar: false}) === false);
@@ -377,7 +381,7 @@ function testSettings() {
 	check(m.knobs[1][6].name === "KEEP" && m.knobs[1][5].name === "SOURCE" && m.knobs[1][4].name === "");
 	check(core.sameColor(m.knobs[1][7].color, core.rgb(10, 20, 30)));
 	m.copyKnob(1, 5, spin.COPY_COLUMN);
-	check(m.knobs[1][1].action === core.PUSH_FINE && m.knobs[1][13].action === core.PUSH_FINE && m.knobs[1][0].action === core.PUSH_GATE);
+	check(m.knobs[1][1].action === core.PUSH_FINE && m.knobs[1][13].action === core.PUSH_FINE && m.knobs[1][0].action === core.PUSH_RESET);
 	m.copyKnob(1, 5, spin.COPY_ALL);
 	check(m.knobs[1].every((k) => k.style === core.DOT && k.action === core.PUSH_FINE));
 	check(m.copyKnob(1, 5, spin.COPY_ALL) === false);

@@ -85,7 +85,7 @@ function defaultKnob(bank) {
 		pushColor: copyColor(core.COLOR_WHITE),  // while the gate is on
 		style: core.BAR,
 		bipolar: false,
-		action: core.PUSH_GATE,
+		action: core.PUSH_RESET,
 		name: "",
 		// Range of a Remote map (percent of the travel of the parameter in Live).
 		min: 0,        // the knob fully left

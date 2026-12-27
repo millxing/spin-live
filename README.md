@@ -73,7 +73,7 @@ Short messages appear in the display when Spin did something you might not expec
 | --- | --- | --- |
 | Change a value | Turn the knob | Drag the knob up or down |
 | Change it finely | Hold the top left side button and turn. Or set the push to **Fine**, then push and turn. | Hold Shift while you drag |
-| Go to the default | Hold the top right side button and push the knob. Or set the push to **Reset**, then push. | Double-click the knob |
+| Go to the default | Push the knob. New knobs start in **Reset** mode. For other modes, hold the top right side button and push. | Double-click the knob |
 | Push a knob | Push it | Click the color bar below the knob (it lights up under the mouse), or Alt-click the knob |
 | Use Live's menu for a knob | | Right-click its value |
 | See the settings of a knob | Turn or push it (with **Follow** on) | Click the knob |
